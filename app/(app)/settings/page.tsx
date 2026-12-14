@@ -3,18 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { useSession } from "@/components/AuthGate";
 import { G_PER_OZ, round } from "@/lib/units";
+import { DEFAULTS, Macro, Unit } from "@/lib/macros";
 
-type Unit = "g" | "mg" | "kcal";
-type Macro = { key: string; label: string; unit: Unit; target: number | null; is_core: boolean; sort_order: number };
-
-// Starting values only. Replace them with your own targets.
-const DEFAULTS: Macro[] = [
-  { key: "calories", label: "Calories", unit: "kcal", target: 2000, is_core: true, sort_order: 0 },
-  { key: "protein", label: "Protein", unit: "g", target: 150, is_core: true, sort_order: 1 },
-  { key: "fat", label: "Fat", unit: "g", target: 65, is_core: true, sort_order: 2 },
-  { key: "carbs", label: "Carbs", unit: "g", target: 200, is_core: true, sort_order: 3 },
-  { key: "fiber", label: "Fiber", unit: "g", target: 30, is_core: true, sort_order: 4 },
-];
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "macro";
 

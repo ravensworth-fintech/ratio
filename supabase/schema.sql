@@ -26,6 +26,7 @@ create table if not exists pantry_foods (
   name text not null,
   serving_g numeric not null,
   nutrients jsonb not null default '{}'::jsonb,
+  in_stock boolean not null default true,
   created_at timestamptz not null default now()
 );
 
@@ -39,3 +40,7 @@ drop policy if exists "own rows" on pantry_foods;
 create policy "own rows" on macro_defs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own rows" on user_settings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own rows" on pantry_foods for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Lets signed-in users reach the tables (row level security still limits them to their own rows).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on macro_defs, user_settings, pantry_foods to authenticated;
