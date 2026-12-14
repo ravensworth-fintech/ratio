@@ -1,0 +1,41 @@
+-- Ratio schema. Run once in Supabase: SQL Editor > New query > paste > Run.
+-- Every table is locked to the signed-in user (row level security).
+
+create table if not exists macro_defs (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  key text not null,
+  label text not null,
+  unit text not null check (unit in ('g', 'mg', 'kcal')),
+  target numeric,
+  is_core boolean not null default false,
+  sort_order int not null default 0,
+  primary key (user_id, key)
+);
+
+create table if not exists user_settings (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  meals_per_day int not null default 3,
+  snacks_per_day int not null default 2,
+  weight_unit text not null default 'g' check (weight_unit in ('g', 'oz'))
+);
+
+-- Used by the Pantry piece (next). Created now so we don't need a migration later.
+create table if not exists pantry_foods (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null,
+  serving_g numeric not null,
+  nutrients jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table macro_defs enable row level security;
+alter table user_settings enable row level security;
+alter table pantry_foods enable row level security;
+
+drop policy if exists "own rows" on macro_defs;
+drop policy if exists "own rows" on user_settings;
+drop policy if exists "own rows" on pantry_foods;
+create policy "own rows" on macro_defs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "own rows" on user_settings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "own rows" on pantry_foods for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
