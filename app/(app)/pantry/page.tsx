@@ -5,6 +5,8 @@ import { getSupabase } from "@/lib/supabase";
 import { useSession } from "@/components/AuthGate";
 import { G_PER_OZ, round } from "@/lib/units";
 import { loadMacros, Macro } from "@/lib/macros";
+import PantryImport from "@/components/PantryImport";
+import { downloadText, toCsv } from "@/lib/csv";
 
 type Food = { id: string; name: string; serving_g: number; nutrients: Record<string, number>; in_stock: boolean };
 type Draft = { name: string; serving_g: number; nutrients: Record<string, number> };
@@ -22,6 +24,7 @@ export default function PantryPage() {
   const [unit, setUnit] = useState<WUnit>("g");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Food | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const [status, setStatus] = useState("Loading…");
 
   const load = useCallback(async () => {
@@ -58,6 +61,15 @@ export default function PantryPage() {
     if (error) setStatus(`Delete failed: ${error.message}`); else load();
   }
 
+  const csvHeader = () => ["Name", "Serving (g)", ...macros.map((m) => `${m.label} (${m.unit})`)];
+  function exportCsv() {
+    const rows = foods.map((f) => [f.name, f.serving_g, ...macros.map((m) => f.nutrients?.[m.key] ?? ""), f.in_stock ? "yes" : "no"]);
+    downloadText("ratio-pantry.csv", toCsv([[...csvHeader(), "In stock"], ...rows]));
+  }
+  function downloadTemplate() {
+    downloadText("ratio-pantry-template.csv", toCsv([csvHeader(), ["Example food (delete this row)", 100, ...macros.map(() => "")]]));
+  }
+
   const shown = useMemo(() => foods.filter((f) => f.name.toLowerCase().includes(q.toLowerCase())), [foods, q]);
   const stocked = foods.filter((f) => f.in_stock).length;
 
@@ -68,10 +80,19 @@ export default function PantryPage() {
           <h1 className="text-3xl font-black tracking-tight">Pantry</h1>
           <p className="mt-1 text-muted">{foods.length} foods, {stocked} in stock. Macros are per serving.</p>
         </div>
-        <button onClick={() => setEditing("new")} className="rounded-md bg-beet px-4 py-2 font-semibold text-white">Add food</button>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button onClick={() => setImporting(!importing)} className="underline">Import CSV</button>
+          <button onClick={exportCsv} className="underline">Export CSV</button>
+          <button onClick={downloadTemplate} className="underline">Blank template</button>
+          <button onClick={() => setEditing("new")} className="rounded-md bg-beet px-4 py-2 text-base font-semibold text-white">Add food</button>
+        </div>
       </div>
 
       {status && <p role="status" className="mt-3 text-sm text-beet">{status}</p>}
+
+      {importing && (
+        <PantryImport macros={macros} foods={foods} uid={uid} onDone={load} onClose={() => setImporting(false)} />
+      )}
 
       {editing && (
         <Editor key={editing === "new" ? "new" : editing.id} macros={macros} initial={editing === "new" ? null : editing}
