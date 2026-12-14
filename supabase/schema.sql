@@ -44,3 +44,21 @@ create policy "own rows" on pantry_foods for all using (auth.uid() = user_id) wi
 -- Lets signed-in users reach the tables (row level security still limits them to their own rows).
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on macro_defs, user_settings, pantry_foods to authenticated;
+
+create table if not exists recipes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  title text not null,
+  servings numeric not null default 1 check (servings > 0),
+  ingredients jsonb not null default '[]'::jsonb,
+  steps text not null default '',
+  source_url text,
+  source text not null default 'manual',
+  created_at timestamptz not null default now()
+);
+
+alter table recipes enable row level security;
+drop policy if exists "own rows" on recipes;
+create policy "own rows" on recipes for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on recipes to authenticated;
