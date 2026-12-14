@@ -186,6 +186,11 @@ function Editor({ macros, foods, foodMap, unit, initial, onSave, onCancel }: {
   const nServ = parseFloat(servings) > 0 ? parseFloat(servings) : 1;
   const totals = useMemo(() => recipeTotals(ingredients, foodMap), [rows, foodMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Picking a food starts the amount at that food's pantry serving weight; change it to your actual portion.
+  function pickFood(i: number, id: string) {
+    const f = foodMap.get(id);
+    setRow(i, { food_id: id, unit: "g", amount: f ? String(round(f.serving_g, 1)) : "" });
+  }
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, n) => (n === i ? { ...r, ...patch } : r)));
 
   function submit(e: FormEvent) {
@@ -216,7 +221,7 @@ function Editor({ macros, foods, foodMap, unit, initial, onSave, onCancel }: {
       <div className="mt-2 space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
-            <select aria-label="Food" className="min-w-0 flex-1 rounded-md border border-line px-3 py-2" value={r.food_id} onChange={(e) => setRow(i, { food_id: e.target.value })}>
+            <select aria-label="Food" className="min-w-0 flex-1 rounded-md border border-line px-3 py-2" value={r.food_id} onChange={(e) => pickFood(i, e.target.value)}>
               <option value="">Choose a food…</option>
               {foods.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
@@ -227,6 +232,14 @@ function Editor({ macros, foods, foodMap, unit, initial, onSave, onCancel }: {
             </select>
             <span className="w-28 text-xs text-muted">{gramsOf(r) > 0 ? `${round(gramsOf(r), 1)} g · ${round(gramsOf(r) / G_PER_OZ, 2)} oz` : ""}</span>
             <button type="button" aria-label="Remove ingredient" onClick={() => setRows(rows.length > 1 ? rows.filter((_, n) => n !== i) : [{ food_id: "", amount: "", unit: "g" }])} className="text-muted hover:text-beet">✕</button>
+            {gramsOf(r) > 0 && (() => {
+              const t = recipeTotals([{ food_id: r.food_id, grams: gramsOf(r) }], foodMap);
+              return (
+                <p className="basis-full pl-1 text-xs text-muted">
+                  {macros.map((m) => `${fmt(m, t[m.key] ?? 0, unit)} ${m.unit === "kcal" ? "kcal" : `${unitText(m, unit)} ${m.label.toLowerCase()}`}`).join(" · ")}
+                </p>
+              );
+            })()}
           </div>
         ))}
       </div>
