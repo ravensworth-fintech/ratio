@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase";
 import { useSession } from "@/components/AuthGate";
@@ -87,9 +87,9 @@ export default function RecipesPage() {
 
       {status && <p role="status" className="mt-3 text-sm text-beet">{status}</p>}
 
-      {editing && (
-        <Editor key={editing === "new" ? "new" : editing.id} macros={macros} foods={foods} foodMap={foodMap} unit={unit}
-          initial={editing === "new" ? null : editing} onSave={save} onCancel={() => setEditing(null)} />
+      {editing === "new" && (
+        <Editor key="new" macros={macros} foods={foods} foodMap={foodMap} unit={unit}
+          initial={null} onSave={save} onCancel={() => setEditing(null)} />
       )}
 
       {recipes.length === 0 && !status ? (
@@ -103,6 +103,14 @@ export default function RecipesPage() {
             const per = Object.fromEntries(Object.entries(recipeTotals(r.ingredients, foodMap)).map(([k, v]) => [k, v / r.servings]));
             const missing = r.ingredients.filter((i) => !foodMap.get(i.food_id)?.in_stock).map((i) => foodMap.get(i.food_id)?.name ?? "removed food");
             const open = openId === r.id;
+            if (editing && editing !== "new" && editing.id === r.id) {
+              return (
+                <li key={r.id}>
+                  <Editor macros={macros} foods={foods} foodMap={foodMap} unit={unit}
+                    initial={r} onSave={save} onCancel={() => setEditing(null)} />
+                </li>
+              );
+            }
             return (
               <li key={r.id} className="rounded-lg border border-line bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -110,9 +118,12 @@ export default function RecipesPage() {
                     <span className="text-lg font-semibold">{r.title}</span>
                     <span className="ml-3 text-sm text-muted">{r.servings} serving{r.servings === 1 ? "" : "s"}</span>
                   </button>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${missing.length ? "bg-paper text-muted" : "bg-fir text-white"}`}>
-                    {missing.length ? `Missing ${missing.length}` : "Ready to cook"}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${missing.length ? "bg-paper text-muted" : "bg-fir text-white"}`}>
+                      {missing.length ? `Missing ${missing.length}` : "Ready to cook"}
+                    </span>
+                    <button onClick={() => setEditing(r)} className="rounded-md border border-ink px-3 py-1 text-sm font-semibold">Edit</button>
+                  </div>
                 </div>
                 <p className="mt-2 text-sm">
                   {macros.map((m) => (
@@ -175,6 +186,8 @@ function Editor({ macros, foods, foodMap, unit, initial, onSave, onCancel }: {
     initial?.ingredients.length ? initial.ingredients.map((i) => ({ food_id: i.food_id, amount: String(round(i.grams, 1)), unit: "g" as const })) : [{ food_id: "", amount: "", unit: "g" }]
   );
   const [err, setErr] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
 
   const gramsOf = (r: Row) => {
     const n = parseFloat(r.amount);
@@ -203,7 +216,7 @@ function Editor({ macros, foods, foodMap, unit, initial, onSave, onCancel }: {
 
   const input = "w-full rounded-md border border-line px-3 py-2";
   return (
-    <form onSubmit={submit} className="mt-5 rounded-lg border border-line bg-card p-5">
+    <form ref={formRef} onSubmit={submit} className="mt-5 scroll-mt-4 rounded-lg border border-line bg-card p-5">
       <h2 className="font-semibold">{initial ? `Edit ${initial.title}` : "New recipe"}</h2>
       <div className="mt-4 grid gap-4 md:grid-cols-[3fr_1fr]">
         <label className="block text-sm">Name
