@@ -62,3 +62,23 @@ drop policy if exists "own rows" on recipes;
 create policy "own rows" on recipes for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 grant select, insert, update, delete on recipes to authenticated;
+
+create table if not exists meal_plan (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  plan_date date not null,
+  slot_type text not null check (slot_type in ('meal', 'snack')),
+  slot_index int not null default 1,
+  title text not null,
+  recipe_id uuid references recipes(id) on delete set null,
+  ingredients jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists meal_plan_user_date on meal_plan (user_id, plan_date);
+
+alter table meal_plan enable row level security;
+drop policy if exists "own rows" on meal_plan;
+create policy "own rows" on meal_plan for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on meal_plan to authenticated;
