@@ -85,3 +85,5 @@ grant select, insert, update, delete on meal_plan to authenticated;
 
 alter table recipes add column if not exists category text;
 alter table recipes add column if not exists original_text text;
+
+alter table pantry_foods add column if not exists always_have boolean not null default false;

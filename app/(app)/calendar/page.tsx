@@ -34,7 +34,7 @@ export default function CalendarPage() {
     const m = await loadMacros(sb, uid);
     if (m.error) { setStatus(`Could not load: ${m.error}`); return; }
     setMacros(m.macros);
-    const f = await sb.from("pantry_foods").select("id,name,serving_g,nutrients,in_stock").order("name");
+    const f = await sb.from("pantry_foods").select("id,name,serving_g,nutrients,in_stock,always_have").order("name");
     const r = await sb.from("recipes").select("id,title,servings,ingredients").order("title");
     if (f.error || r.error) { setStatus(`Could not load: ${(f.error || r.error)!.message}`); return; }
     setFoods((f.data ?? []) as FoodLite[]);

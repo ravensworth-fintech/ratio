@@ -5,7 +5,7 @@ import { getSupabase } from "@/lib/supabase";
 import { useSession } from "@/components/AuthGate";
 import { G_PER_OZ, round } from "@/lib/units";
 import { loadMacros, Macro } from "@/lib/macros";
-import { FoodLite, Recipe, recipeTotals } from "@/lib/recipes";
+import { FoodLite, Recipe, isOnHand, recipeTotals } from "@/lib/recipes";
 import RecipeImport from "@/components/RecipeImport";
 
 type WUnit = "g" | "oz";
@@ -36,7 +36,7 @@ export default function RecipesPage() {
     const m = await loadMacros(sb, uid);
     if (m.error) { setStatus(`Could not load: ${m.error}`); return; }
     setMacros(m.macros);
-    const f = await sb.from("pantry_foods").select("id,name,serving_g,nutrients,in_stock").order("name");
+    const f = await sb.from("pantry_foods").select("id,name,serving_g,nutrients,in_stock,always_have").order("name");
     if (f.error) { setStatus(`Could not load pantry: ${f.error.message}`); return; }
     setFoods((f.data ?? []) as FoodLite[]);
     const r = await sb.from("recipes").select("*").order("created_at", { ascending: false });
@@ -128,7 +128,7 @@ export default function RecipesPage() {
         <ul className="mt-5 space-y-3">
           {shownRecipes.map((r) => {
             const per = Object.fromEntries(Object.entries(recipeTotals(r.ingredients, foodMap)).map(([k, v]) => [k, v / r.servings]));
-            const missing = r.ingredients.filter((i) => !foodMap.get(i.food_id)?.in_stock).map((i) => foodMap.get(i.food_id)?.name ?? "removed food");
+            const missing = r.ingredients.filter((i) => !isOnHand(foodMap.get(i.food_id))).map((i) => foodMap.get(i.food_id)?.name ?? "removed food");
             const open = openId === r.id;
             if (editing && editing !== "new" && editing.id === r.id) {
               return (
@@ -174,8 +174,8 @@ export default function RecipesPage() {
                         {r.ingredients.map((i, n) => {
                           const f = foodMap.get(i.food_id);
                           return (
-                            <li key={n} className={f?.in_stock ? "" : "text-muted"}>
-                              {f ? f.name : "Removed food"} <span className="text-muted">· {round(i.grams, 1)} g · {round(i.grams / G_PER_OZ, 2)} oz{f && !f.in_stock ? " · not in stock" : ""}</span>
+                            <li key={n} className={isOnHand(f) ? "" : "text-muted"}>
+                              {f ? f.name : "Removed food"} <span className="text-muted">· {round(i.grams, 1)} g · {round(i.grams / G_PER_OZ, 2)} oz{f && !isOnHand(f) ? " · not in stock" : ""}</span>
                             </li>
                           );
                         })}

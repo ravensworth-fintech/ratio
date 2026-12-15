@@ -2,7 +2,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { G_PER_OZ, round } from "@/lib/units";
 import type { Macro } from "@/lib/macros";
-import { FoodLite, Ingredient, recipeTotals } from "@/lib/recipes";
+import { FoodLite, Ingredient, isOnHand, recipeTotals } from "@/lib/recipes";
 import { RecipeLite, SlotRef, slotLabel } from "@/lib/plan";
 import { WUnit, fmt, unitText } from "@/lib/format";
 
@@ -56,6 +56,7 @@ export function AddEntryModal({ slot, recipes, foods, foodMap, macros, unit, onA
     return [{ food_id: food.id, grams: round(aUnit === "g" ? n : aUnit === "oz" ? n * G_PER_OZ : n * food.serving_g, 2) }];
   }, [mode, recipe, portion, food, amount, aUnit]);
   const totals = recipeTotals(ingredients, foodMap);
+  const out = [...new Set(ingredients.filter((i) => !isOnHand(foodMap.get(i.food_id))).map((i) => foodMap.get(i.food_id)?.name ?? "a removed food"))];
 
   return (
     <Modal title={`Add to ${slotLabel(slot.type, slot.index)}`} onClose={onClose}>
@@ -94,6 +95,7 @@ export function AddEntryModal({ slot, recipes, foods, foodMap, macros, unit, onA
       )}
 
       {ingredients.length > 0 && <div className="mt-4"><MacroLine totals={totals} macros={macros} unit={unit} /></div>}
+      {out.length > 0 && <p className="mt-2 text-sm text-muted">You're out of {out.join(", ")}. You can still add it to the calendar.</p>}
       {mode === "recipe" && recipes.length === 0 && <p className="mt-3 text-sm text-muted">No recipes yet. Add one on the Recipes tab, or add a pantry food here.</p>}
 
       <div className="mt-5 flex gap-3">

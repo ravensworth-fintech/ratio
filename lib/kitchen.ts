@@ -23,3 +23,12 @@ export const COUNT_G: [RegExp, number][] = [
   [/\beggs?\b/, 50], [/\bonions?\b/, 110], [/\bcarrots?\b/, 61], [/\bjalape/, 14], [/\bserrano|\bserano/, 6],
   [/\bpoblanos?\b/, 120], [/\blimes?\b/, 67], [/\bturnips?\b/, 122], [/\bbell pepper/, 119], [/\btomatillos?\b/, 34],
 ];
+
+// Spices, seasonings and baking basics are assumed to be on hand, so they never count as "missing".
+const STAPLE_RE = /\b(salt|pepper|paprika|cumin|oregano|thyme|basil|rosemary|sage|dill|cinnamon|coriander|cardamom|nutmeg|allspice|cayenne|masala|turmeric|tumeric|seasoning|spice|spices|flakes|bay leaf|baking soda|baking powder|vanilla|ginger|garlic powder|onion powder|chili powder|mustard powder|ground cloves?)\b/;
+export function isStaple(name: string): boolean {
+  const n = name.toLowerCase();
+  if (/\bpepper jack\b/.test(n)) return false;
+  if (/\b(bell|poblano|jalape\w*|serrano|serano|chili|chile|green|red|yellow|orange|hot|banana)\s+peppers?\b/.test(n) && !/flakes/.test(n)) return false;
+  return STAPLE_RE.test(n);
+}

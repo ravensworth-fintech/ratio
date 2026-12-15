@@ -5,11 +5,12 @@ import { getSupabase } from "@/lib/supabase";
 import { useSession } from "@/components/AuthGate";
 import { G_PER_OZ, round } from "@/lib/units";
 import { loadMacros, Macro } from "@/lib/macros";
+import { isStaple } from "@/lib/kitchen";
 import PantryImport from "@/components/PantryImport";
 import { downloadText, toCsv } from "@/lib/csv";
 
-type Food = { id: string; name: string; serving_g: number; nutrients: Record<string, number>; in_stock: boolean };
-type Draft = { name: string; serving_g: number; nutrients: Record<string, number> };
+type Food = { id: string; name: string; serving_g: number; nutrients: Record<string, number>; in_stock: boolean; always_have?: boolean };
+type Draft = { name: string; serving_g: number; nutrients: Record<string, number>; always_have: boolean };
 type WUnit = "g" | "oz";
 
 const isWeight = (m: Macro) => m.unit === "g";
@@ -145,7 +146,7 @@ export default function PantryPage() {
             <tbody className="divide-y divide-line">
               {shown.map((f) => (
                 <tr key={f.id} className={f.in_stock ? "" : "text-muted"}>
-                  <td className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">{f.name}</td>
+                  <td className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">{f.name}{(f.always_have || isStaple(f.name)) && <span className="ml-2 text-xs font-normal text-muted">always on hand</span>}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{round(f.serving_g, 1)} g · {round(f.serving_g / G_PER_OZ, 2)} oz</td>
                   {macros.map((m) => (
                     <td key={m.key} className="px-3 py-3 text-right">
@@ -185,6 +186,7 @@ function Editor({ macros, initial, defaultUnit, onSave, onCancel }: {
     return v;
   });
   const [err, setErr] = useState("");
+  const [always, setAlways] = useState(initial?.always_have ?? false);
 
   function editGrams(t: string) {
     setG(t);
@@ -220,7 +222,7 @@ function Editor({ macros, initial, defaultUnit, onSave, onCancel }: {
       if (isNaN(n) || n < 0) return setErr(`${m.label} needs a number.`);
       nutrients[m.key] = fromDisplay(m, n, unit);
     }
-    onSave({ name: name.trim(), serving_g: round(sg, 2), nutrients });
+    onSave({ name: name.trim(), serving_g: round(sg, 2), nutrients, always_have: always });
   }
 
   const input = "w-full rounded-md border border-line px-3 py-2";
@@ -256,6 +258,11 @@ function Editor({ macros, initial, defaultUnit, onSave, onCancel }: {
           </label>
         ))}
       </div>
+
+      <label className="mt-4 flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={always} onChange={(e) => setAlways(e.target.checked)} />
+        <span>Always on hand<span className="block text-muted">Never counts as missing in a recipe. Spices and seasonings are treated this way automatically.</span></span>
+      </label>
 
       {err && <p className="mt-3 text-sm text-beet">{err}</p>}
       <div className="mt-5 flex gap-3">

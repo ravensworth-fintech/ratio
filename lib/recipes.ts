@@ -1,5 +1,11 @@
 export type Ingredient = { food_id: string; grams: number };
-export type FoodLite = { id: string; name: string; serving_g: number; nutrients: Record<string, number>; in_stock: boolean };
+import { isStaple } from "./kitchen";
+
+export type FoodLite = {
+  id: string; name: string; serving_g: number; nutrients: Record<string, number>; in_stock: boolean; always_have?: boolean;
+};
+// True when you can count on having it: in stock, marked "always on hand", or a spice/seasoning.
+export const isOnHand = (f: FoodLite | undefined): boolean => !!f && (f.in_stock || !!f.always_have || isStaple(f.name));
 export type Recipe = {
   id: string; title: string; servings: number; ingredients: Ingredient[];
   steps: string; source_url: string | null; source: string;
