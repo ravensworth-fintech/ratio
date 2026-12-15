@@ -55,6 +55,14 @@ export default function PantryPage() {
     const { error } = await getSupabase().from("pantry_foods").update({ in_stock: !f.in_stock }).eq("id", f.id);
     if (error) { setStatus(`Update failed: ${error.message}`); load(); }
   }
+  async function setStockFor(list: Food[], value: boolean) {
+    const ids = list.map((f) => f.id);
+    setFoods((l) => l.map((x) => (ids.includes(x.id) ? { ...x, in_stock: value } : x)));
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await getSupabase().from("pantry_foods").update({ in_stock: value }).in("id", ids.slice(i, i + 100));
+      if (error) { setStatus(`Update failed: ${error.message}`); load(); return; }
+    }
+  }
   async function remove(f: Food) {
     if (!confirm(`Remove ${f.name} from your pantry?`)) return;
     const { error } = await getSupabase().from("pantry_foods").delete().eq("id", f.id);
@@ -109,17 +117,25 @@ export default function PantryPage() {
         </div>
       </div>
 
+      {foods.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+          <span className="text-muted">{shown.length} shown{q ? " (matching your search)" : ""}</span>
+          <button onClick={() => setStockFor(shown, true)} className="underline">Select all in stock</button>
+          <button onClick={() => setStockFor(shown, false)} className="underline">Deselect all</button>
+        </div>
+      )}
+
       {foods.length === 0 && !status ? (
         <p className="mt-8 max-w-md text-muted">
           Your pantry is empty. Add what you keep on hand, like white rice, flank steak or broccoli, with the
           macros from the label. Need to change which macros you track? <Link href="/settings" className="underline">Edit your targets</Link>.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-card">
+        <div className="mt-3 max-h-[calc(100vh-17rem)] overflow-auto rounded-lg border border-line bg-card">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-line text-muted">
+            <thead className="sticky top-0 z-20 border-b border-line bg-card text-muted">
               <tr>
-                <th className="px-4 py-3 font-medium">Food</th>
+                <th className="sticky left-0 z-30 bg-card px-4 py-3 font-medium">Food</th>
                 <th className="px-3 py-3 font-medium">Serving</th>
                 {macros.map((m) => <th key={m.key} className="px-3 py-3 text-right font-medium">{m.label} ({unitText(m, unit)})</th>)}
                 <th className="px-3 py-3 font-medium">In stock</th>
@@ -129,7 +145,7 @@ export default function PantryPage() {
             <tbody className="divide-y divide-line">
               {shown.map((f) => (
                 <tr key={f.id} className={f.in_stock ? "" : "text-muted"}>
-                  <td className="px-4 py-3 font-medium">{f.name}</td>
+                  <td className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">{f.name}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{round(f.serving_g, 1)} g · {round(f.serving_g / G_PER_OZ, 2)} oz</td>
                   {macros.map((m) => (
                     <td key={m.key} className="px-3 py-3 text-right">

@@ -82,3 +82,6 @@ drop policy if exists "own rows" on meal_plan;
 create policy "own rows" on meal_plan for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 grant select, insert, update, delete on meal_plan to authenticated;
+
+alter table recipes add column if not exists category text;
+alter table recipes add column if not exists original_text text;

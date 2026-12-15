@@ -3,6 +3,7 @@ export type FoodLite = { id: string; name: string; serving_g: number; nutrients:
 export type Recipe = {
   id: string; title: string; servings: number; ingredients: Ingredient[];
   steps: string; source_url: string | null; source: string;
+  category?: string | null; original_text?: string | null;
 };
 
 // Adds up each macro across the ingredients, scaled from the pantry food's serving size.

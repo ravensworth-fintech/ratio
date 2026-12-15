@@ -36,7 +36,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 px-5 pb-24 pt-6 md:px-10 md:pb-10">{children}</main>
+      <main className="min-w-0 flex-1 px-5 pb-24 pt-6 md:px-10 md:pb-10">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 flex border-t border-line bg-card md:hidden">
         {TABS.map((t) => (

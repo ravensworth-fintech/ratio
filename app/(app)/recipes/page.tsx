@@ -6,6 +6,7 @@ import { useSession } from "@/components/AuthGate";
 import { G_PER_OZ, round } from "@/lib/units";
 import { loadMacros, Macro } from "@/lib/macros";
 import { FoodLite, Recipe, recipeTotals } from "@/lib/recipes";
+import RecipeImport from "@/components/RecipeImport";
 
 type WUnit = "g" | "oz";
 type Draft = Pick<Recipe, "title" | "servings" | "ingredients" | "steps" | "source_url">;
@@ -25,6 +26,9 @@ export default function RecipesPage() {
   const [unit, setUnit] = useState<WUnit>("g");
   const [editing, setEditing] = useState<Recipe | "new" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
   const [status, setStatus] = useState("Loading…");
 
   const load = useCallback(async () => {
@@ -45,6 +49,11 @@ export default function RecipesPage() {
   useEffect(() => { load(); }, [load]);
 
   const foodMap = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
+  const categories = useMemo(() => [...new Set(recipes.map((r) => r.category).filter(Boolean))] as string[], [recipes]);
+  const shownRecipes = useMemo(
+    () => recipes.filter((r) => (!cat || r.category === cat) && r.title.toLowerCase().includes(q.toLowerCase())),
+    [recipes, cat, q]
+  );
 
   async function save(d: Draft) {
     const sb = getSupabase();
@@ -58,7 +67,7 @@ export default function RecipesPage() {
   async function duplicate(r: Recipe) {
     const { error } = await getSupabase().from("recipes").insert({
       user_id: uid, title: `${r.title} (copy)`, servings: r.servings, ingredients: r.ingredients,
-      steps: r.steps, source_url: r.source_url, source: "manual",
+      steps: r.steps, source_url: r.source_url, source: "manual", category: r.category ?? null, original_text: r.original_text ?? null,
     });
     if (error) setStatus(`Copy failed: ${error.message}`); else load();
   }
@@ -81,15 +90,33 @@ export default function RecipesPage() {
               <button key={u} onClick={() => setUnit(u)} className={`px-3 py-2 ${unit === u ? "bg-ink text-white" : "text-muted"}`}>{u}</button>
             ))}
           </div>
+          <button onClick={() => setImporting(!importing)} className="rounded-md border border-ink px-4 py-2 font-semibold">Import recipes</button>
           <button onClick={() => setEditing("new")} className="rounded-md bg-beet px-4 py-2 font-semibold text-white">New recipe</button>
         </div>
       </div>
 
       {status && <p role="status" className="mt-3 text-sm text-beet">{status}</p>}
 
+      {importing && (
+        <RecipeImport foods={foods} existingTitles={recipes.map((r) => r.title)} uid={uid} onDone={load} onClose={() => setImporting(false)} />
+      )}
+
       {editing === "new" && (
         <Editor key="new" macros={macros} foods={foods} foodMap={foodMap} unit={unit}
           initial={null} onSave={save} onCancel={() => setEditing(null)} />
+      )}
+
+      {recipes.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search recipes" className="w-full max-w-xs rounded-md border border-line bg-card px-3 py-2" />
+          {categories.length > 0 && (
+            <select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className="rounded-md border border-line bg-card px-3 py-2 text-sm">
+              <option value="">All categories</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )}
+          <span className="text-sm text-muted">{shownRecipes.length} of {recipes.length}</span>
+        </div>
       )}
 
       {recipes.length === 0 && !status ? (
@@ -99,7 +126,7 @@ export default function RecipesPage() {
         </p>
       ) : (
         <ul className="mt-5 space-y-3">
-          {recipes.map((r) => {
+          {shownRecipes.map((r) => {
             const per = Object.fromEntries(Object.entries(recipeTotals(r.ingredients, foodMap)).map(([k, v]) => [k, v / r.servings]));
             const missing = r.ingredients.filter((i) => !foodMap.get(i.food_id)?.in_stock).map((i) => foodMap.get(i.food_id)?.name ?? "removed food");
             const open = openId === r.id;
@@ -117,6 +144,7 @@ export default function RecipesPage() {
                   <button onClick={() => setOpenId(open ? null : r.id)} className="text-left">
                     <span className="text-lg font-semibold">{r.title}</span>
                     <span className="ml-3 text-sm text-muted">{r.servings} serving{r.servings === 1 ? "" : "s"}</span>
+                    {r.category && <span className="ml-3 rounded-full bg-paper px-2 py-0.5 text-xs text-muted">{r.category}</span>}
                   </button>
                   <div className="flex items-center gap-3">
                     <span className={`rounded-full px-3 py-1 text-xs font-semibold ${missing.length ? "bg-paper text-muted" : "bg-fir text-white"}`}>
@@ -146,6 +174,12 @@ export default function RecipesPage() {
                           );
                         })}
                       </ul>
+                      {r.original_text && (
+                        <details className="mt-3 text-sm">
+                          <summary className="cursor-pointer text-muted">Original wording</summary>
+                          <ul className="mt-1 space-y-0.5 text-muted">{r.original_text.split("\n").map((l, n) => <li key={n}>{l}</li>)}</ul>
+                        </details>
+                      )}
                     </div>
                     <div>
                       <h3 className="mb-2 text-sm font-semibold">Steps</h3>
