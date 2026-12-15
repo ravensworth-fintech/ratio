@@ -64,6 +64,14 @@ export default function PantryPage() {
       if (error) { setStatus(`Update failed: ${error.message}`); load(); return; }
     }
   }
+  async function setAlwaysFor(list: Food[], value: boolean) {
+    const ids = list.map((f) => f.id);
+    setFoods((l) => l.map((x) => (ids.includes(x.id) ? { ...x, always_have: value } : x)));
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await getSupabase().from("pantry_foods").update({ always_have: value }).in("id", ids.slice(i, i + 100));
+      if (error) { setStatus(`Update failed: ${error.message}`); load(); return; }
+    }
+  }
   async function remove(f: Food) {
     if (!confirm(`Remove ${f.name} from your pantry?`)) return;
     const { error } = await getSupabase().from("pantry_foods").delete().eq("id", f.id);
@@ -123,6 +131,9 @@ export default function PantryPage() {
           <span className="text-muted">{shown.length} shown{q ? " (matching your search)" : ""}</span>
           <button onClick={() => setStockFor(shown, true)} className="underline">Select all in stock</button>
           <button onClick={() => setStockFor(shown, false)} className="underline">Deselect all</button>
+          <span className="text-muted">|</span>
+          <button onClick={() => setAlwaysFor(shown, true)} className="underline">Mark all always on hand</button>
+          <button onClick={() => setAlwaysFor(shown, false)} className="underline">Clear always on hand</button>
         </div>
       )}
 
@@ -140,13 +151,14 @@ export default function PantryPage() {
                 <th className="px-3 py-3 font-medium">Serving</th>
                 {macros.map((m) => <th key={m.key} className="px-3 py-3 text-right font-medium">{m.label} ({unitText(m, unit)})</th>)}
                 <th className="px-3 py-3 font-medium">In stock</th>
+                <th className="px-3 py-3 font-medium">Always on hand</th>
                 <th className="px-3 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {shown.map((f) => (
                 <tr key={f.id} className={f.in_stock ? "" : "text-muted"}>
-                  <td className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">{f.name}{(f.always_have || isStaple(f.name)) && <span className="ml-2 text-xs font-normal text-muted">always on hand</span>}</td>
+                  <td className="sticky left-0 z-10 bg-card px-4 py-3 font-medium">{f.name}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{round(f.serving_g, 1)} g · {round(f.serving_g / G_PER_OZ, 2)} oz</td>
                   {macros.map((m) => (
                     <td key={m.key} className="px-3 py-3 text-right">
@@ -155,6 +167,11 @@ export default function PantryPage() {
                   ))}
                   <td className="px-3 py-3">
                     <input type="checkbox" checked={f.in_stock} onChange={() => toggleStock(f)} aria-label={`${f.name} in stock`} />
+                  </td>
+                  <td className="px-3 py-3">
+                    <input type="checkbox" checked={!!f.always_have || isStaple(f.name)} disabled={isStaple(f.name)}
+                      title={isStaple(f.name) ? "Spices and seasonings are always on hand automatically" : ""}
+                      onChange={() => setAlwaysFor([f], !f.always_have)} aria-label={`${f.name} always on hand`} />
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-right">
                     <button onClick={() => setEditing(f)} className="mr-3 underline">Edit</button>
