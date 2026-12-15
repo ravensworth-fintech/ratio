@@ -148,7 +148,7 @@ export default function RecipesPage() {
                   </button>
                   <div className="flex items-center gap-3">
                     <span className={`rounded-full px-3 py-1 text-xs font-semibold ${missing.length ? "bg-paper text-muted" : "bg-fir text-white"}`}>
-                      {missing.length ? `Missing ${missing.length}` : "Ready to cook"}
+                      {missing.length ? `Missing ${new Set(missing).size}` : "Ready to cook"}
                     </span>
                     <button onClick={() => setEditing(r)} className="rounded-md border border-ink px-3 py-1 text-sm font-semibold">Edit</button>
                   </div>
@@ -159,6 +159,12 @@ export default function RecipesPage() {
                   ))}
                   <span className="text-muted">per serving</span>
                 </p>
+                {missing.length > 0 && (
+                  <p className="mt-2 text-sm">
+                    <span className="font-semibold text-beet">Missing:</span>{" "}
+                    <span className="text-muted">{[...new Set(missing)].join(", ")}</span>
+                  </p>
+                )}
 
                 {open && (
                   <div className="mt-4 grid gap-6 border-t border-line pt-4 md:grid-cols-2">
